@@ -21,8 +21,8 @@
 services:
   local-issuer-wallet:
     container_name: local-issuer-wallet
-    image: ghcr.io/project-construct-x/wallet-sql-vault:0.18.0-1
-    pull_policy: missing
+    image: wallet-sql-vault:0.18.2-1   # lokal gebaut: ./gradlew :launcher:con-x-wallet-sql-vault:dockerize (wallet, Branch feat/admin-ui)
+    pull_policy: never
     depends_on:
       shared-postgres:
         condition: service_healthy
@@ -33,6 +33,7 @@ services:
       - "10000:80"        # did API           -> /
       - "10100:15151"     # identity API      -> /api/identity
       - "10200:15152"     # issueradmin API   -> /api/issuer
+      - "127.0.0.1:10700:15160" # admin UI     -> /ui
 #      - "9292:9292"      # sts API           -> /api/sts
 #      - "8181:8181"      # default API       -> /api
 #      - "9999:9999"      # statuslist API    -> /statuslist
@@ -42,6 +43,9 @@ services:
       - JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:1044
       - EDC_STATUSLIST_CALLBACK_ADDRESS=http://local-issuer-wallet:9999/statuslist
       - EDC_HOSTNAME=local-issuer-wallet
+      - CONX_WALLET_UI_ENABLED=true
+      # unsignierte Status-Listen der con-x-Issuer: EDC liest sie nur bei genau application/json als JSON (sonst als JWT)
+      - EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE=application/json
       - EDC_ISSUER_ISSUANCE_SEND_RETRY_LIMIT=0
       - EDC_IAM_CREDENTIAL_RENEWAL_GRACEPERIOD=172800
       - EDC_IAM_DID_WEB_USE_HTTPS=false
@@ -99,7 +103,7 @@ services:
 
   vault-init:
     container_name: vault-init
-    image: alpine:3.19
+    build: ./additional_config/vault-init   # alpine + curl/jq/openssl, built once and cached
     depends_on:
       shared-vault:
         condition: service_healthy
@@ -111,8 +115,7 @@ services:
 
     entrypoint: [
       "sh", "-c",
-      "apk add --no-check-certificate --no-cache curl jq openssl \
-       && tr -d '\r' < /scripts/init.sh > /tmp/init.sh \
+      "tr -d '\r' < /scripts/init.sh > /tmp/init.sh \
        && sh /tmp/init.sh"
     ]
     restart: "no"
@@ -121,8 +124,8 @@ services:
 
   consumer-wallet:
     container_name: consumer-wallet
-    image: ghcr.io/project-construct-x/wallet-sql-vault:0.18.0-1
-    pull_policy: missing
+    image: wallet-sql-vault:0.18.2-1   # lokal gebaut: ./gradlew :launcher:con-x-wallet-sql-vault:dockerize (wallet, Branch feat/admin-ui)
+    pull_policy: never
     depends_on:
       shared-postgres:
         condition: service_healthy
@@ -134,11 +137,15 @@ services:
       - "20100:15151"       # identity API      -> /api/identity
       - "20500:9292"        # sts API           -> /api/sts
       - "20600:13131"       # credentials API   -> /api/credentials
+      - "127.0.0.1:20700:15160" # admin UI       -> /ui
 #      - "8181:8181"        # default API       -> /api
 #      - "9999:9999"        # statuslist API    -> /statuslist
     environment:
       - JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:1045
       - EDC_HOSTNAME=consumer-wallet
+      - CONX_WALLET_UI_ENABLED=true
+      # unsignierte Status-Listen der con-x-Issuer: EDC liest sie nur bei genau application/json als JSON (sonst als JWT)
+      - EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE=application/json
       - EDC_IAM_DID_WEB_USE_HTTPS=false
       - EDC_ISSUER_ISSUANCE_SEND_RETRY_LIMIT=0
       - EDC_IAM_CREDENTIAL_RENEWAL_GRACEPERIOD=172800
@@ -162,8 +169,8 @@ services:
 
   provider-wallet:
     container_name: provider-wallet
-    image: ghcr.io/project-construct-x/wallet-sql-vault:0.18.0-1
-    pull_policy: missing
+    image: wallet-sql-vault:0.18.2-1   # lokal gebaut: ./gradlew :launcher:con-x-wallet-sql-vault:dockerize (wallet, Branch feat/admin-ui)
+    pull_policy: never
     depends_on:
       shared-postgres:
         condition: service_healthy
@@ -175,11 +182,15 @@ services:
       - "21100:15151"       # identity API      -> /api/identity
       - "21500:9292"        # sts API           -> /api/sts
       - "21600:13131"       # credentials API   -> /api/credentials
+      - "127.0.0.1:21700:15160" # admin UI       -> /ui
     #      - "8181:8181"        # default API       -> /api
     #      - "9999:9999"        # statuslist API    -> /statuslist
     environment:
       - JAVA_TOOL_OPTIONS=-agentlib:jdwp=transport=dt_socket,server=y,suspend=n,address=*:1045
       - EDC_HOSTNAME=provider-wallet
+      - CONX_WALLET_UI_ENABLED=true
+      # unsignierte Status-Listen der con-x-Issuer: EDC liest sie nur bei genau application/json als JSON (sonst als JWT)
+      - EDC_IAM_CREDENTIAL_REVOCATION_MIMETYPE=application/json
       - EDC_IAM_DID_WEB_USE_HTTPS=false
       - EDC_ISSUER_ISSUANCE_SEND_RETRY_LIMIT=0
       - EDC_IAM_CREDENTIAL_RENEWAL_GRACEPERIOD=172800
